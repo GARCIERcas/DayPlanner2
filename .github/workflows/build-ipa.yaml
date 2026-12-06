@@ -15,39 +15,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate Xcode project
-        run: |
-          cat > project.yml <<'PROJECT_YML'
-          name: DayPlanner
-          options:
-            deploymentTarget:
-              iOS: "26.0"
-          targets:
-            DayPlanner:
-              type: application
-              platform: iOS
-              sources:
-                - Sources
-              settings:
-                base:
-                  PRODUCT_BUNDLE_IDENTIFIER: com.example.dayplanner
-                  PRODUCT_NAME: DayPlanner
-                  SWIFT_VERSION: "5.0"
-                  MARKETING_VERSION: "1.1"
-                  CURRENT_PROJECT_VERSION: "1"
-                  TARGETED_DEVICE_FAMILY: "1"
-                  GENERATE_INFOPLIST_FILE: "YES"
-                  INFOPLIST_KEY_CFBundleDisplayName: "Распорядок"
-                  INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: "Распорядок синхронизирует ваши задачи и напоминания о распорядке дня с приложением «Напоминания»."
-                  INFOPLIST_KEY_NSRemindersUsageDescription: "Распорядок синхронизирует ваши задачи и напоминания о распорядке дня с приложением «Напоминания»."
-                  INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
-                  INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
-                  INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
-                  INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-                  CODE_SIGNING_ALLOWED: "NO"
-                  CODE_SIGNING_REQUIRED: "NO"
-                  CODE_SIGN_IDENTITY: ""
-          PROJECT_YML
-          xcodegen generate
+        run: xcodegen generate
 
       - name: Build (unsigned archive)
         run: |
@@ -75,8 +43,10 @@ jobs:
 
       - name: Package IPA
         run: |
+          app=build/DayPlanner.xcarchive/Products/Applications/DayPlanner.app
+          test -d "$app/PlugIns/DayPlannerWidgets.appex"
           mkdir -p Payload
-          cp -R build/DayPlanner.xcarchive/Products/Applications/DayPlanner.app Payload/
+          cp -R "$app" Payload/
           zip -qry DayPlanner.ipa Payload
 
       - name: Upload IPA

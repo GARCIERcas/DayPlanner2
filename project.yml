@@ -1,0 +1,51 @@
+name: DayPlanner
+fileGroups:
+  - Config
+options:
+  deploymentTarget:
+    iOS: "26.0"
+settings:
+  base:
+    DAYPLANNER_BUNDLE_ID: com.example.dayplanner
+    DAYPLANNER_APP_GROUP: group.com.garciercas.dayplanner
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.1"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: "YES"
+    CODE_SIGN_ENTITLEMENTS: Config/DayPlanner.entitlements
+targets:
+  DayPlanner:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - Shared
+    dependencies:
+      - target: DayPlannerWidgets
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DAYPLANNER_BUNDLE_ID)
+        PRODUCT_NAME: DayPlanner
+        INFOPLIST_FILE: Config/DayPlanner-Info.plist
+        INFOPLIST_KEY_CFBundleDisplayName: "Распорядок"
+        INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: "Распорядок синхронизирует ваши задачи и напоминания о распорядке дня с приложением «Напоминания»."
+        INFOPLIST_KEY_NSRemindersUsageDescription: "Распорядок синхронизирует ваши задачи и напоминания о распорядке дня с приложением «Напоминания»."
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: "YES"
+        INFOPLIST_KEY_UILaunchScreen_Generation: "YES"
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: "YES"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+  DayPlannerWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Widgets
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(DAYPLANNER_BUNDLE_ID).widgets
+        PRODUCT_NAME: DayPlannerWidgets
+        INFOPLIST_FILE: Config/DayPlannerWidgets-Info.plist
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        SKIP_INSTALL: "YES"

@@ -13,6 +13,7 @@ import UIKit
 import EventKit
 import Security
 import UniformTypeIdentifiers
+import WidgetKit
 
 // MARK: - Приложение
 
@@ -69,17 +70,6 @@ extension EnvironmentValues {
 
 // MARK: - Календарь и форматирование
 
-extension Calendar {
-    /// Григорианский календарь, неделя начинается с понедельника
-    static let planner: Calendar = {
-        var c = Calendar(identifier: .gregorian)
-        c.locale = Locale(identifier: "ru_RU")
-        c.firstWeekday = 2
-        c.minimumDaysInFirstWeek = 4
-        return c
-    }()
-}
-
 private let cal = Calendar.planner
 
 extension Notification.Name {
@@ -106,21 +96,6 @@ func durationText(_ minutes: Int) -> String {
     if h == 0 { return "\(m) мин" }
     if m == 0 { return "\(h) ч" }
     return "\(h) ч \(m) мин"
-}
-
-enum Fmt {
-    static func string(_ date: Date, _ template: String) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "ru_RU")
-        f.calendar = cal
-        f.setLocalizedDateFormatFromTemplate(template)
-        return f.string(from: date)
-    }
-
-    static func time(_ minutes: Int) -> String {
-        let m = ((minutes % 1440) + 1440) % 1440
-        return String(format: "%02d:%02d", m / 60, m % 60)
-    }
 }
 
 extension String {
@@ -493,6 +468,7 @@ final class Store: ObservableObject {
                 schedule = snap.schedule
                 todos = snap.todos
                 series = snap.series ?? []
+                if series.isEmpty { updateWidgets() }
             } else {
                 // файл не прочитался — не затираем его, а откладываем копию
                 let broken = URL.documentsDirectory.appending(path: "planner-broken-\(Int(Date().timeIntervalSince1970)).json")
@@ -841,8 +817,32 @@ final class Store: ObservableObject {
         let snap = Snapshot(schedule: schedule, todos: todos, series: series)
         do {
             try JSONEncoder().encode(snap).write(to: url, options: .atomic)
+            updateWidgets()
         } catch {
             print("Save error:", error)
+        }
+    }
+
+    private func updateWidgets() {
+        guard let url = PlannerWidgetSnapshot.fileURL else { return }
+        let snapshot = PlannerWidgetSnapshot(
+            routine: schedule.map {
+                .init(title: $0.title, icon: $0.displayIcon, start: $0.start,
+                      duration: $0.duration, weekdays: $0.weekdays.sorted())
+            },
+            tasks: todos.map {
+                .init(id: $0.id, title: $0.title, date: $0.date, isDone: $0.isDone)
+            }
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        do {
+            let data = try encoder.encode(snapshot)
+            guard (try? Data(contentsOf: url)) != data else { return }
+            try data.write(to: url, options: .atomic)
+            WidgetCenter.shared.reloadAllTimelines()
+        } catch {
+            print("Widget snapshot error:", error)
         }
     }
 }
@@ -1006,6 +1006,8 @@ struct RootView: View {
     @AppStorage("theme") private var theme = 0
     @AppStorage("accent") private var accent = 0
     @State private var tab = 1   // по умолчанию — центральная
+    @State private var scheduleReset = 0
+    @State private var tasksReset = 0
     @State private var showAI = false
     @StateObject private var aiChat = AIChat()   // переписка живёт, пока открыто приложение
 
@@ -1013,8 +1015,12 @@ struct RootView: View {
         ZStack(alignment: .bottom) {
             PagerView(
                 selection: $tab,
-                pages: [page(CalendarTab()), page(ScheduleTab()), page(TodoTab())],
-                token: "\(theme)-\(accent)"
+                pages: [
+                    page(CalendarTab()),
+                    page(ScheduleTab().id(scheduleReset)),
+                    page(TodoTab().id(tasksReset))
+                ],
+                token: "\(theme)-\(accent)-\(scheduleReset)-\(tasksReset)"
             )
             .ignoresSafeArea()
 
@@ -1037,6 +1043,18 @@ struct RootView: View {
         .sensoryFeedback(.selection, trigger: tab)
         .sheet(isPresented: $showAI) {
             AIChatView(chat: aiChat)
+        }
+        .onOpenURL { url in
+            guard let destination = PlannerWidgetDestination(url: url) else { return }
+            showAI = false
+            switch destination {
+            case .schedule:
+                scheduleReset += 1
+                tab = 1
+            case .tasks:
+                tasksReset += 1
+                tab = 2
+            }
         }
         .task {
             store.extendSeries()
@@ -2565,6 +2583,13 @@ struct SettingsView: View {
     private var form: some View {
         Form {
             appearanceSection
+            Section {
+                Label("Распорядок и задачи на сегодня", systemImage: "square.grid.2x2")
+            } header: {
+                Text("Виджеты")
+            } footer: {
+                Text("На домашнем экране iPhone удерживайте пустое место, затем выберите «Изменить» → «Добавить виджет» → «Распорядок».")
+            }
             AISettingsSection()
             remindersSection
             dataSection
