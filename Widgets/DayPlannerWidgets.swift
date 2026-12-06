@@ -4,28 +4,37 @@ import WidgetKit
 @main
 struct DayPlannerWidgets: WidgetBundle {
     var body: some Widget {
-        PlannerHomeWidget(destination: .schedule)
-        PlannerHomeWidget(destination: .tasks)
+        ScheduleHomeWidget()
+        TasksHomeWidget()
     }
 }
 
-private struct PlannerHomeWidget: Widget {
-    let destination: PlannerWidgetDestination
-
+private struct ScheduleHomeWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: destination.widgetKind, provider: PlannerWidgetProvider(destination: destination)) { entry in
-            PlannerHomeWidgetView(entry: entry, destination: destination)
-                .widgetURL(destination.url)
-                .containerBackground(for: .widget) {
-                    Rectangle().fill(.background)
-                }
-        }
-        .configurationDisplayName(destination == .schedule ? "Распорядок на сегодня" : "Задачи на сегодня")
-        .description(destination == .schedule
-                     ? "Текущие и ближайшие пункты распорядка."
-                     : "Невыполненные задачи и прогресс за сегодня.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        homeWidgetConfiguration(for: .schedule)
+            .configurationDisplayName("Распорядок на сегодня")
+            .description("Текущие и ближайшие пункты распорядка.")
     }
+}
+
+private struct TasksHomeWidget: Widget {
+    var body: some WidgetConfiguration {
+        homeWidgetConfiguration(for: .tasks)
+            .configurationDisplayName("Задачи на сегодня")
+            .description("Невыполненные задачи и прогресс за сегодня.")
+    }
+}
+
+@MainActor
+private func homeWidgetConfiguration(for destination: PlannerWidgetDestination) -> some WidgetConfiguration {
+    StaticConfiguration(kind: destination.widgetKind, provider: PlannerWidgetProvider(destination: destination)) { entry in
+        PlannerHomeWidgetView(entry: entry, destination: destination)
+            .widgetURL(destination.url)
+            .containerBackground(for: .widget) {
+                Rectangle().fill(.background)
+            }
+    }
+    .supportedFamilies([.systemSmall, .systemMedium])
 }
 
 private struct PlannerHomeWidgetView: View {
